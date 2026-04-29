@@ -1,0 +1,65 @@
+// registry.aml — ONS Registry (draft, not deployed)
+//
+// Ported from ENS Registry (ENSRegistry.sol). The registry is the single
+// source of truth for "who owns this name". Everything else (registrar,
+// resolver) reads from here.
+
+contract ONSRegistry {
+
+  event NewOwner(node: string, label: string, owner: address)
+  event Transfer(node: string, owner: address)
+  event NewResolver(node: string, resolver: address)
+  event NewTTL(node: string, ttl: int)
+
+  state {
+    owner_of: map[string]address
+    resolver_of: map[string]address
+    ttl_of: map[string]int
+  }
+
+  fn init() {
+    // root node (.oct) is owned by the deployer initially,
+    // transferred to 8NS multisig / DAO in Phase 1
+    self.owner_of[""] = caller
+  }
+
+  fn set_owner(node: string, new_owner: address): int {
+    require(self.owner_of[node] == caller, "not owner")
+    self.owner_of[node] = new_owner
+    emit Transfer(node, new_owner)
+    return 1
+  }
+
+  fn set_subnode_owner(node: string, label: string, new_owner: address): int {
+    require(self.owner_of[node] == caller, "not owner")
+    let subnode = hash_subnode(node, label)
+    self.owner_of[subnode] = new_owner
+    emit NewOwner(node, label, new_owner)
+    return 1
+  }
+
+  fn set_resolver(node: string, resolver: address): int {
+    require(self.owner_of[node] == caller, "not owner")
+    self.resolver_of[node] = resolver
+    emit NewResolver(node, resolver)
+    return 1
+  }
+
+  fn set_ttl(node: string, ttl: int): int {
+    require(self.owner_of[node] == caller, "not owner")
+    self.ttl_of[node] = ttl
+    emit NewTTL(node, ttl)
+    return 1
+  }
+
+  view fn owner(node: string): address { return self.owner_of[node] }
+  view fn resolver(node: string): address { return self.resolver_of[node] }
+  view fn ttl(node: string): int { return self.ttl_of[node] }
+}
+
+// TODO: AML does not yet expose a hash builtin equivalent to Solidity's
+// keccak256(abi.encodePacked(node, label)). Either:
+//   1. wait for AML to ship a hash builtin
+//   2. use a pre-computed node hash passed in by the caller
+//   3. store a flat label-based map (lose the namehash tree)
+// DECISION NEEDED: resolve before wiring to registrar.

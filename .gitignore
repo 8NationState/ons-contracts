@@ -1,0 +1,6 @@
+*.amlc
+*.amlo
+build/
+artifacts/
+.DS_Store
+.env
